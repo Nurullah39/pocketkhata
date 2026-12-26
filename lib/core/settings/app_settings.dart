@@ -59,7 +59,7 @@ class AppSettings extends ChangeNotifier {
   static const _pinIterations = 60000;
 
   static String _hashV2(String pin, String saltHex, int iterations) {
-    var bytes = utf8.encode('pocketkhata:$saltHex:$pin');
+    List<int> bytes = utf8.encode('pocketkhata:$saltHex:$pin');
     for (var i = 0; i < iterations; i++) {
       bytes = sha256.convert(bytes).bytes;
     }

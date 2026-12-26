@@ -1,0 +1,61 @@
+# পকেটখাতা — ক্লাউডে APK বানানোর খসড়া workflow
+# ব্যবহার: এই pocketkhata ফোল্ডারটাই GitHub রিপোজিটরির মূল (root) হতে হবে।
+# সতর্কতা: action-গুলোর সংস্করণ ব্যবহারের আগে যাচাই করে নিতে হবে।
+# গোপন তথ্য (keystore, পাসওয়ার্ড) কোডে লেখা যাবে না — GitHub Secrets-এ রাখতে হবে।
+name: Build PocketKhata APK
+
+on:
+  workflow_dispatch: # GitHub পেজ থেকে হাতে চালানো
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: কোড নেওয়া
+        uses: actions/checkout@v4
+
+      - name: Java বসানো
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Flutter বসানো
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: android ফোল্ডার না থাকলে তৈরি
+        # applicationId com.ordernao.pocketkhata — ব্যবহারকারীর সিদ্ধান্ত 2026-12-26
+        # অনন্য কিনা যাচাই করে চূড়ান্ত করতে হবে; পরে বদলানো কঠিন।
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.ordernao --project-name pocketkhata .
+          fi
+
+      - name: Android সেটিং বসানো (নোটিফিকেশন, ফিঙ্গারপ্রিন্ট)
+        # AndroidManifest অনুমতি/receiver, MainActivity ও Gradle সেটিং
+        run: python3 tool/patch_android.py
+
+      - name: প্যাকেজ আনা
+        run: flutter pub get
+
+      - name: কোড যাচাই
+        run: flutter analyze
+
+      - name: টেস্ট
+        run: flutter test
+
+      - name: APK বানানো (টেস্টের জন্য)
+        # এটি debug-স্বাক্ষরিত release APK; Play Store-এর জন্য নিজের
+        # keystore দিয়ে signed AAB লাগবে (README দেখুন)।
+        run: flutter build apk --release
+
+      - name: APK ডাউনলোডের জন্য রাখা
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketkhata-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
